@@ -181,8 +181,11 @@ PanelWindow {
     // Follows the list as results arrive, even while unrolling.
     height: window.searchHeight + 2 * window.borderWidth + Math.round((listArea.height + window.footerHeight) * window.reveal)
     // With Quick Look open, card and preview are centred together.
-    x: Math.round((window.width - width - (launcher.previewOpen ? window.previewSize.w + window.previewGap : 0)) / 2)
-    Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    // Only the Quick Look shift slides: the window's own width arrives a frame
+    // or two after it opens, and animating x then slid the card in from the left.
+    property real previewShift: launcher.previewOpen ? window.previewSize.w + window.previewGap : 0
+    Behavior on previewShift { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    x: Math.round((window.width - width - previewShift) / 2)
     // Centred at its tallest, so the search field stays put while the list
     // grows and shrinks with the results.
     y: Math.max(Style.gapsOut, Math.round((window.height - (window.searchHeight + window.listMax + window.footerHeight + 2 * window.borderWidth)) / 2))
