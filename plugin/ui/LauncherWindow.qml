@@ -89,10 +89,10 @@ PanelWindow {
     if (shown) {
       closing.stop()
       powerOn.stop()
-      var tube = !Style.reduceMotion
-      squeeze = tube ? 1 : 0
-      shrink = tube ? 1 : 0
-      glow = tube ? 0 : 1
+      squeeze = 0
+      shrink = 0
+      glow = 1
+      drop = Style.reduceMotion ? 0 : 1
       reveal = 0
       present = true
       pointerGate.moved = false
@@ -105,6 +105,7 @@ PanelWindow {
       powerOn.stop()
       unroll.stop()
       unveiling.stop()
+      drop = 0
       if (animateClose && !Style.reduceMotion) closing.restart()
       else present = false
     }
@@ -119,14 +120,13 @@ PanelWindow {
     ScriptAction { script: powerOn.restart() }
   }
 
-  // Opening, the closing played backwards like a tube warming up: a dot, a
-  // burnt line losing its tracking, the picture opening from the centre, then
-  // the drawer unrolling under the search field.
+  // Opening: the search field drops in from above the screen and settles in
+  // its place (300 ms, as long as the tube warming up it replaced), then the
+  // drawer unrolls under it.
+  property real drop: 0
   SequentialAnimation {
     id: powerOn
-    NumberAnimation { target: window; property: "glow"; to: 1; duration: Style.reduceMotion ? 0 : 50 }
-    NumberAnimation { target: window; property: "shrink"; to: 0; duration: Style.reduceMotion ? 0 : 110; easing.type: Easing.OutCubic }
-    NumberAnimation { target: window; property: "squeeze"; to: 0; duration: Style.reduceMotion ? 0 : 140; easing.type: Easing.OutCubic }
+    NumberAnimation { target: window; property: "drop"; to: 0; duration: Style.reduceMotion ? 0 : 300; easing.type: Easing.OutCubic }
     ScriptAction { script: unroll.restart() }
   }
 
@@ -193,7 +193,7 @@ PanelWindow {
     clip: true
     opacity: window.glow
     transform: [
-      Translate { x: window.tear },
+      Translate { x: window.tear; y: -window.drop * (card.y + card.height) },
       Scale { origin.x: card.width / 2; origin.y: card.height / 2; xScale: window.tubeX; yScale: window.tubeY }
     ]
 
