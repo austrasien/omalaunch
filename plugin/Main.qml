@@ -90,6 +90,7 @@ Item {
   }
 
   Apps { id: appsProvider }
+  Combos { id: combosProvider; store: store; apps: appsProvider }
   Omarchy { id: omarchyProvider }
   Scripts { id: scriptsProvider }
   Web { id: webProvider }
@@ -106,6 +107,7 @@ Item {
     if (root.started) return
     root.started = true
     host.register("apps", appsProvider)
+    host.register("combos", combosProvider)
     host.register("omarchy", omarchyProvider)
     host.register("scripts", scriptsProvider)
     host.register("web", webProvider)
@@ -403,6 +405,11 @@ Item {
     var list = host.actionsFor(row).map(function(a) { return { id: a.id, title: a.title, shortcut: a.shortcut || "", own: true } })
     var keys = ["↵", "⌃↵", "⌃⇧↵"]
     for (var i = 0; i < list.length && i < 3; i++) if (!list[i].shortcut) list[i].shortcut = keys[i]
+    if (row.provider === "apps" && isCatalogRow(row)) {
+      var combo = comboFor(row)
+      if (combo) list.push({ id: "omalaunch.combo-run", title: "Launch with " + combo.others.join(" + "), shortcut: "⇥" })
+      list.push({ id: "omalaunch.combo-with", title: "Launch With…", shortcut: "" })
+    }
     if (row.dynamic && row.copy !== undefined) list.push({ id: "omalaunch.copy", title: "Copy", shortcut: "⌃⇧C" })
     list.push({ id: "omalaunch.large", title: "Show in Large Type", shortcut: "⌃L" })
     if (!isCatalogRow(row)) return list
@@ -448,6 +455,10 @@ Item {
     case "omalaunch.large":
       showLargeType(row.copy !== undefined && row.copy !== "" ? row.copy : row.title)
       return
+    case "omalaunch.combo-with":
+      pushView({ id: "combos:with", title: "Launch " + row.title + " With", rows: host.stampAll("combos", combosProvider.pickerRows([row.key])) })
+      return
+    case "omalaunch.combo-run": runCombo(row); return
     case "omalaunch.reset": store.update(function(s) { State.resetRanking(s, row.key) }); toast("Ranking reset"); return
     case "omalaunch.disable":
       store.update(function(s) { State.setDisabled(s, row.key, true) })
@@ -468,6 +479,31 @@ Item {
       tube.arm()
       hide()
     }
+  }
+
+  // ------------------------------------------------------------ combos
+
+  // The selected app's most used combo, or null.
+  function comboFor(row) {
+    if (!row || row.provider !== "apps" || !isCatalogRow(row)) return null
+    var list = combosProvider.combosWith(row.key)
+    return list.length ? list[0] : null
+  }
+
+  // Shown on the selected app row: what Tab adds.
+  function comboHint(row) {
+    var c = comboFor(row)
+    return c ? "⇥  + " + c.others.join(" + ") : ""
+  }
+
+  // Tab: run the selected app's combo as if its row had been picked.
+  function runCombo(row) {
+    var c = comboFor(row)
+    if (!c) return false
+    var r = host.stamp("combos", c.row)
+    r.alias = store.state.aliases[r.key] || ""
+    runIndex(r, 0)
+    return true
   }
 
   function runOrdinal(n) {

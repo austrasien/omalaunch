@@ -16,6 +16,7 @@ function empty() {
     favorites: [],  // keys, in display order
     disabled: {},   // key -> true
     history: [],    // recent queries, newest first
+    combos: {},     // combo id -> { apps: [app row keys, launch order], at }
     zoom: 1
   }
 }
@@ -117,9 +118,70 @@ function setDisabled(state, key, disabled) {
   }
 }
 
+// ------------------------------------------------------------ combos
+// Apps launched together (docs/SPEC.md §3, "Combos"). A combo is a list of
+// app row keys ("apps:<desktop id>") in launch order; its id is that list
+// joined with "+", so the same set in the same order is never stored twice.
+
+var COMBO_MAX = 6
+
+function comboId(apps) {
+  return apps.join("+")
+}
+
+// Add `app` to the combo `id` (or create the combo `base` + `app` when `id`
+// is not stored yet). Returns the new combo id, or "" when nothing changed.
+function addToCombo(state, base, app, now) {
+  var apps = base.slice()
+  if (!app || apps.indexOf(app) >= 0 || apps.length >= COMBO_MAX) return ""
+  apps.push(app)
+  if (apps.length < 2) return ""
+  var oldId = comboId(base)
+  var id = comboId(apps)
+  var old = state.combos[oldId]
+  state.combos[id] = { apps: apps, at: now }
+  if (old && base.length >= 2) {
+    delete state.combos[oldId]
+    renameKey(state, "combos:" + oldId, "combos:" + id)
+  }
+  return id
+}
+
+function removeCombo(state, id) {
+  delete state.combos[id]
+  var key = "combos:" + id
+  delete state.frecency[key]
+  delete state.terms[key]
+  delete state.aliases[key]
+  delete state.disabled[key]
+  var i = state.favorites.indexOf(key)
+  if (i >= 0) state.favorites.splice(i, 1)
+}
+
+// Keep ranking, alias and favourite when a combo grows.
+function renameKey(state, from, to) {
+  ;["frecency", "terms", "aliases", "disabled"].forEach(function(field) {
+    if (state[field][from] !== undefined) { state[field][to] = state[field][from]; delete state[field][from] }
+  })
+  var i = state.favorites.indexOf(from)
+  if (i >= 0) state.favorites[i] = to
+}
+
+// Stored combos that contain the app row `key`, most used first.
+function combosWith(state, key, now) {
+  var out = []
+  for (var id in state.combos) {
+    var c = state.combos[id]
+    if (c && Array.isArray(c.apps) && c.apps.indexOf(key) >= 0 && !state.disabled["combos:" + id]) out.push(id)
+  }
+  out.sort(function(a, b) { return frecency(state, "combos:" + b, now) - frecency(state, "combos:" + a, now) || (state.combos[b].at || 0) - (state.combos[a].at || 0) })
+  return out
+}
+
 if (typeof module !== "undefined") {
   module.exports = { empty: empty, upgrade: upgrade, frecency: frecency, recordUse: recordUse,
     terms: terms, picks: picks, resetRanking: resetRanking, pushHistory: pushHistory, isFavorite: isFavorite,
     toggleFavorite: toggleFavorite, moveFavorite: moveFavorite, setAlias: setAlias,
-    setDisabled: setDisabled, HALF_LIFE_MS: HALF_LIFE_MS, TERM_TTL_MS: TERM_TTL_MS }
+    setDisabled: setDisabled, comboId: comboId, addToCombo: addToCombo, removeCombo: removeCombo,
+    combosWith: combosWith, COMBO_MAX: COMBO_MAX, HALF_LIFE_MS: HALF_LIFE_MS, TERM_TTL_MS: TERM_TTL_MS }
 }

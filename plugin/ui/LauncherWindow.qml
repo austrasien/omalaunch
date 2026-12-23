@@ -376,6 +376,7 @@ PanelWindow {
           width: list.width
           entry: modelData
           selected: !modelData.header && modelData.ordinal === launcher.selected ? true : false
+          hint: selected ? launcher.comboHint(modelData.row) : ""
           rowHeight: window.rowHeight
           headerHeight: window.headerHeight
           theme: window
@@ -584,6 +585,7 @@ PanelWindow {
       return true
     }
     if (ctrl && k === Qt.Key_K) { if (row) launcher.actionPanelOpen = true; return true }
+    if (k === Qt.Key_Tab && !ctrl && !alt && !shift) { if (row) launcher.runCombo(row); return true }
     if (ctrl && !shift && k === Qt.Key_Y) { launcher.togglePreview(); return true }
     if (launcher.previewOpen && shift && !ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) { preview.scroll(k === Qt.Key_Up ? -4 : 4); return true }
     if (ctrl && !shift && k === Qt.Key_L) { if (row) launcher.runAction(row, { id: "omalaunch.large" }); return true }

@@ -7,6 +7,7 @@ Item {
   property var entry: ({ header: true, title: "" })   // { header, title } or { row, ordinal }
   required property var theme           // LauncherWindow (colours, font, px)
   property bool selected: false
+  property string hint: ""              // e.g. the combo Tab runs
   property int rowHeight: 42
   property int headerHeight: 28
 
@@ -79,6 +80,25 @@ Item {
         smooth: true
       }
 
+      // A combo's second app, overlapping the corner.
+      Rectangle {
+        visible: !!(root.row && root.row.iconsExtra && root.row.iconsExtra.length)
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: -theme.px(5); bottomMargin: -theme.px(4) }
+        width: theme.px(17)
+        height: width
+        radius: width / 2
+        color: root.selected ? theme.selBg : theme.bg
+        Image {
+          anchors { fill: parent; margins: theme.px(1.5) }
+          source: root.row && root.row.iconsExtra && root.row.iconsExtra.length ? root.row.iconsExtra[0] : ""
+          sourceSize.width: width * 2
+          sourceSize.height: height * 2
+          fillMode: Image.PreserveAspectFit
+          asynchronous: true
+          smooth: true
+        }
+      }
+
       Text {
         anchors.centerIn: parent
         visible: !!(root.row && !root.row.iconSource)
@@ -102,11 +122,23 @@ Item {
     }
 
     Text {
-      anchors { left: titleText.right; leftMargin: theme.px(10); right: typeText.left; rightMargin: theme.px(10); verticalCenter: parent.verticalCenter }
+      anchors { left: titleText.right; leftMargin: theme.px(10); right: hintText.left; rightMargin: theme.px(10); verticalCenter: parent.verticalCenter }
       text: root.row && root.row.subtitle ? root.row.subtitle : ""
       color: theme.muted
       font.family: theme.font
       font.pixelSize: theme.detailSize
+      elide: Text.ElideRight
+    }
+
+    Text {
+      id: hintText
+      anchors { right: typeText.left; rightMargin: root.hint ? theme.px(12) : 0; verticalCenter: parent.verticalCenter }
+      width: root.hint ? Math.min(implicitWidth, parent.width * 0.3) : 0
+      text: root.hint
+      color: theme.bright
+      font.family: theme.font
+      font.pixelSize: theme.captionSize
+      font.weight: Font.DemiBold
       elide: Text.ElideRight
     }
 

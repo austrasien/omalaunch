@@ -34,6 +34,7 @@ Everything in the list comes from a provider (see `PLUGINS.md`). Built in:
 |---|---|
 | `apps` | Desktop applications from the shell's app library (respects Omarchy's hidden entries). |
 | `omarchy` | Every Omarchy menu entry from `$OMARCHY_PATH/default/omarchy/omarchy-menu.jsonc`, overlaid by `~/.config/omarchy/extensions/omarchy-menu.jsonc`. Breadcrumb as subtitle. `when` hides a row, `checked` adds ✓, `disabled` greys it. Submenus open in place (Esc goes back). Runtime providers `fonts` and `power-profiles` fill their submenus. |
+| `combos` | Apps launched together ("Askalon Mail + Askalon Chat"), one row per stored combo, with the first app's icon and the second's in the corner. Enter launches, in order and 350 ms apart, the apps that have no window on the current workspace (window classes compared without the browser prefix, since web apps report `brave-…` for a `chrome-…` StartupWMClass). An app row's "Launch With…" action (Ctrl+K) opens a picker of the other apps: Enter makes the combo and launches it, Ctrl+Enter only saves it. On a combo: "Add App…" grows it (ranking, alias, favourite and hotkey follow), "Delete Combo". The selected app shows `⇥ + Other App` when it belongs to a combo: Tab runs its most used one. |
 | `scripts` | Executables in `~/.config/omalaunch/scripts/` with a header (§7); filter scripts also answer `<keyword> text`. |
 | `shell` | `> command` runs the command in a floating terminal (Ctrl+Enter: in the background). |
 | `web` | Fallback rows "Search Google / DuckDuckGo for …" at the bottom while searching. |
@@ -115,6 +116,7 @@ alias. For a query `q` (lower-cased, accents stripped):
 |---|---|
 | `Enter` / `Ctrl+Enter` / `Ctrl+Shift+Enter` | first / second / third action of the selected row |
 | `Ctrl+K` | action panel for the row (filterable) |
+| `Tab` | on an app in a combo (§3, `combos`): launch the combo shown on the row |
 | `Alt+1…9`, `Alt+0` / `Ctrl+1…9` | run the row or tile with that number: 1…9 then 0, in keyboard order; the first ten show `Alt` (dim) and their number before the icon |
 | `↑` / `↓`, `Ctrl+P` / `Ctrl+N` | move |
 | `Ctrl+↑` / `Ctrl+↓` | previous / next section |
@@ -154,7 +156,8 @@ script again as `<script> --run <arg>`.
 ## 8. State
 
 `~/.local/share/omalaunch/state.json`: frecency, learned terms, aliases,
-favourites, disabled ids, query history, zoom. Written debounced; a corrupt
+favourites, disabled ids, query history, combos (`id -> { apps, at }`, `apps`
+the app row keys in launch order, `id` their join with `+`), zoom. Written debounced; a corrupt
 file is moved aside and replaced. `omalaunch sync DIR` moves the whole
 directory into DIR and leaves a symlink (the directory, not the file, because
 writes are atomic renames). Per-row hotkeys: `~/.local/state/omalaunch/hotkeys.tsv`.
