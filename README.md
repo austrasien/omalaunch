@@ -34,6 +34,10 @@ your scripts and plugins, ranked by what you actually use.
   (`vol 40`, `lum 70`, `wifi`, `bt`, `sortie`, `dnd`, `batterie`), `kill …`,
   SSH hosts (`ssh …`), your agenda (`agenda`, Enter joins the call) and time
   conversions (`1000 UTC+2 to BST`).
+- **Combos.** Apps launched together, one after the other, on the workspace
+  you are on, with their window layout put back (`Ctrl+K` → "Launch With…",
+  `Tab` on an app runs its combo). It also learns the apps you use together
+  and suggests them (`⇥ + App ?`, and under Suggestions).
 - **Grid view.** Images, PDFs and emojis show as thumbnails (`Ctrl+G` toggles).
 - **Shell and keys.** `> command` runs a command; any row can get its own
   Hyprland key (`Ctrl+Shift+H`); `Ctrl+L` shows a result in Large Type.
@@ -65,6 +69,7 @@ omalaunch doctor
 |---|---|
 | `Enter` / `Ctrl+Enter` / `Ctrl+Shift+Enter` | First / second / third action |
 | `Ctrl+K` | All actions for the row |
+| `Tab` | Launch the app's combo (or take the suggested one) |
 | `Alt+1`…`9`, `Alt+0` / `Ctrl+1`…`9` | Run the row with that number (shown before the first ten rows: 1…9, then 0) |
 | `↑` / `↓`, `Ctrl+P` / `Ctrl+N` | Move |
 | `Ctrl+↑` / `Ctrl+↓` | Previous / next section |
