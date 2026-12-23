@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../core/State.js" as State
+import "../core/Observe.js" as Observe
 
 // Combos: apps launched together, in order, on the current workspace
 // (docs/SPEC.md §3). Each stored combo is one catalog row, so it gets
@@ -161,11 +162,7 @@ Item {
     }, 3000)
   }
 
-  // Web app classes differ by browser (StartupWMClass "chrome-…" while the
-  // window is "brave-…"), so the browser prefix is ignored.
-  function normalizeClass(c) {
-    return String(c || "").toLowerCase().replace(/^(brave|chrome|chromium|vivaldi|microsoft-edge)-/, "")
-  }
+  function normalizeClass(c) { return Observe.normalizeClass(c) }
 
   function isPresent(row, present) {
     var e = DesktopEntries.byId(row.id)

@@ -91,6 +91,7 @@ Item {
 
   Apps { id: appsProvider }
   Combos { id: combosProvider; store: store; apps: appsProvider }
+  Observer { id: observer; apps: appsProvider }
   Omarchy { id: omarchyProvider }
   Scripts { id: scriptsProvider }
   Web { id: webProvider }
@@ -153,6 +154,7 @@ Item {
     root.promptMode = ""
     root.previewOpen = false
     store.flush()
+    observer.flush()
   }
 
   function show(payloadJson) {
@@ -407,7 +409,8 @@ Item {
     for (var i = 0; i < list.length && i < 3; i++) if (!list[i].shortcut) list[i].shortcut = keys[i]
     if (row.provider === "apps" && isCatalogRow(row)) {
       var combo = comboFor(row)
-      if (combo) list.push({ id: "omalaunch.combo-run", title: "Launch with " + combo.others.join(" + "), shortcut: "⇥" })
+      if (combo) list.push({ id: "omalaunch.combo-run", title: "Launch with " + combo.others.join(" + ") + (combo.suggested ? " (suggested)" : ""), shortcut: "⇥" })
+      if (combo && combo.suggested) list.push({ id: "omalaunch.combo-dismiss", title: "Don't Suggest " + combo.others.join(" + "), shortcut: "" })
       list.push({ id: "omalaunch.combo-with", title: "Launch With…", shortcut: "" })
     }
     if (row.dynamic && row.copy !== undefined) list.push({ id: "omalaunch.copy", title: "Copy", shortcut: "⌃⇧C" })
@@ -459,6 +462,13 @@ Item {
       pushView({ id: "combos:with", title: "Launch " + row.title + " With", rows: host.stampAll("combos", combosProvider.pickerRows([row.key])) })
       return
     case "omalaunch.combo-run": runCombo(row); return
+    case "omalaunch.combo-dismiss":
+      var sug = comboFor(row)
+      if (sug && sug.suggested) {
+        observer.dismiss(row.key, sug.apps.filter(function(k) { return k !== row.key }))
+        toast("No longer suggested with " + row.title)
+      }
+      return
     case "omalaunch.reset": store.update(function(s) { State.resetRanking(s, row.key) }); toast("Ranking reset"); return
     case "omalaunch.disable":
       store.update(function(s) { State.setDisabled(s, row.key, true) })
@@ -466,6 +476,10 @@ Item {
       return
     }
     if (row.disabled) { toast(row.title + " is unavailable"); return }
+    if (row.provider === "apps" && action.id === "open" && root.selectedRow && root.selectedRow.key === row.key) {
+      var shown = comboFor(row)
+      if (shown && shown.suggested && observer.noteIgnored(row.key, shown.apps)) toast("Stopped suggesting " + shown.others.join(" + "))
+    }
     var q = root.query
     var outcome = host.run(row, action.id, { query: q, alias: row.alias || "" })
     if (isCatalogRow(row) && action.own) {
@@ -483,23 +497,47 @@ Item {
 
   // ------------------------------------------------------------ combos
 
-  // The selected app's most used combo, or null.
+  // What Tab adds to the selected app: its most used stored combo, else
+  // a combo learned from the windows (core/Observe.js), or null.
+  // { apps, others (titles), suggested, row (stored combos) }.
   function comboFor(row) {
     if (!row || row.provider !== "apps" || !isCatalogRow(row)) return null
     var list = combosProvider.combosWith(row.key)
-    return list.length ? list[0] : null
+    if (list.length) return { apps: list[0].row.apps, others: list[0].others, suggested: false, row: list[0].row }
+    var group = observer.suggestFor(row.key)
+    if (group.length < 2) return null
+    var titles = []
+    for (var i = 0; i < group.length; i++) {
+      var a = combosProvider.appRow(group[i])
+      if (!a) return null
+      if (group[i] !== row.key) titles.push(a.title)
+    }
+    return { apps: group, others: titles, suggested: true, row: null }
   }
 
   // Shown on the selected app row: what Tab adds.
   function comboHint(row) {
     var c = comboFor(row)
-    return c ? "⇥  + " + c.others.join(" + ") : ""
+    return c ? (c.suggested ? "⇥  + " + c.others.join(" + ") + " ?" : "⇥  + " + c.others.join(" + ")) : ""
   }
 
   // Tab: run the selected app's combo as if its row had been picked.
   function runCombo(row) {
     var c = comboFor(row)
     if (!c) return false
+    if (c.suggested) {
+      // Taking a suggestion saves it as a combo, which Tab then runs.
+      var id = ""
+      store.update(function(s) {
+        var base = [c.apps[0]]
+        for (var i = 1; i < c.apps.length; i++) { var made = State.addToCombo(s, base, c.apps[i], Date.now()); if (made) { id = made; base = s.combos[made].apps } }
+      })
+      observer.noteAccepted(c.apps)
+      combosProvider.rebuild()
+      var saved = combosProvider.combosWith(row.key).filter(function(x) { return x.id === id })
+      if (!saved.length) return false
+      c = saved[0]
+    }
     var r = host.stamp("combos", c.row)
     r.alias = store.state.aliases[r.key] || ""
     runIndex(r, 0)
@@ -805,6 +843,13 @@ Item {
       return JSON.stringify(host.providers.map(function(p) { return { id: p.id, builtin: p.builtin, items: (p.object.items || []).length } }))
     }
     function errors(): string { return JSON.stringify(host.loadErrors) }
+    // What the window observer learned (testing): windows it tracks, counts,
+    // and the group it would suggest for an app row key.
+    function observed(appKey: string): string {
+      var w = {}
+      for (var addr in observer.windows) w[addr] = observer.windows[addr].app + " @" + observer.windows[addr].ws
+      return JSON.stringify({ loaded: observer.loaded, windows: w, pending: observer.pending.length, obs: observer.obs, suggest: appKey ? observer.suggestFor(appKey) : [] })
+    }
     function debug(): string {
       return JSON.stringify({ shell: !!root.shell, appLibrary: !!(root.shell && root.shell.appLibrary), hostLib: !!host.appLibrary,
         sizes: { title: window.titleSize, detail: window.detailSize, caption: window.captionSize, base: window.fontSize, zoom: window.z }, muted: String(window.muted) })

@@ -34,11 +34,30 @@ Everything in the list comes from a provider (see `PLUGINS.md`). Built in:
 |---|---|
 | `apps` | Desktop applications from the shell's app library (respects Omarchy's hidden entries). |
 | `omarchy` | Every Omarchy menu entry from `$OMARCHY_PATH/default/omarchy/omarchy-menu.jsonc`, overlaid by `~/.config/omarchy/extensions/omarchy-menu.jsonc`. Breadcrumb as subtitle. `when` hides a row, `checked` adds ✓, `disabled` greys it. Submenus open in place (Esc goes back). Runtime providers `fonts` and `power-profiles` fill their submenus. |
-| `combos` | Apps launched together ("Askalon Mail + Askalon Chat"), one row per stored combo, with the first app's icon and the second's in the corner. Enter launches, in order and 350 ms apart, the apps that have no window on the current workspace (window classes compared without the browser prefix, since web apps report `brave-…` for a `chrome-…` StartupWMClass). An app row's "Launch With…" action (Ctrl+K) opens a picker of the other apps: Enter makes the combo and launches it, Ctrl+Enter only saves it. On a combo: "Add App…" grows it (ranking, alias, favourite and hotkey follow), "Delete Combo". The selected app shows `⇥ + Other App` when it belongs to a combo: Tab runs its most used one. |
+| `combos` | Apps launched together ("Askalon Mail + Askalon Chat"), one row per stored combo, with the first app's icon and the second's in the corner. Enter launches, in order and 350 ms apart, the apps that have no window on the current workspace (window classes compared without the browser prefix, since web apps report `brave-…` for a `chrome-…` StartupWMClass). An app row's "Launch With…" action (Ctrl+K) opens a picker of the other apps: Enter makes the combo and launches it, Ctrl+Enter only saves it. On a combo: "Add App…" grows it (ranking, alias, favourite and hotkey follow), "Delete Combo". The selected app shows `⇥ + Other App` when it belongs to a combo: Tab runs its most used one. Without a stored combo, a learned one is offered as `⇥ + Other App ?` (§3.1): Tab saves it as a combo and runs it; Ctrl+K has "Don't Suggest …". |
 | `scripts` | Executables in `~/.config/omalaunch/scripts/` with a header (§7); filter scripts also answer `<keyword> text`. |
 | `shell` | `> command` runs the command in a floating terminal (Ctrl+Enter: in the background). |
 | `web` | Fallback rows "Search Google / DuckDuckGo for …" at the bottom while searching. |
 | `builtin` | Launcher commands: open the original Omarchy menu, reload plugins, open the scripts folder. |
+
+### 3.1 Learned combos
+
+`services/Observer.qml` reads `hyprctl clients` after each window open, close
+or move and maps each window to an installed app (its StartupWMClass, else
+its desktop id; web apps without their browser prefix; special workspaces
+ignored; windows already open at start-up count as found, not opened). Two
+windows of different apps on one workspace count once as a pair: 1 if the
+second opened within 60 s of the first, else 0.5 once they have shared the
+workspace for 2 minutes. Opens and pairs decay with a 7-day half-life
+(`core/Observe.js`). A pair is suggested when its score is at least 2 (about
+three recent times) and it makes up at least 35 % of the two apps' uses
+(Jaccard), so an app open everywhere suggests nothing; a group of up to four
+apps only if every pair in it qualifies. Launch order follows which app
+usually opened first, the selected app leading. Launching the app alone with
+Enter while the suggestion shows counts as passing it over; five times, or
+"Don't Suggest", stops it. Stored in `observed.json` next to `state.json`
+(written 5 s after a change), so windows coming and going never rebuild the
+list. `omarchy-shell omalaunch observed APPKEY` prints what was learned.
 
 User plugins live in `~/.config/omalaunch/plugins/<id>/`. Bundled plugins in
 the repo's `plugins/` are installed there by `omalaunch install`:
