@@ -90,8 +90,8 @@ Item {
   }
 
   Apps { id: appsProvider }
-  Combos { id: combosProvider; store: store; apps: appsProvider }
-  Observer { id: observer; apps: appsProvider }
+  Observer { id: observer; apps: appsProvider; store: store }
+  Combos { id: combosProvider; store: store; apps: appsProvider; observer: observer }
   Omarchy { id: omarchyProvider }
   Scripts { id: scriptsProvider }
   Web { id: webProvider }
@@ -138,6 +138,8 @@ Item {
     if (root.veiled) { veilTimer.interval = veil; veilTimer.restart() }
     else veilTimer.stop()
     root.opened = true
+    root.offered = ({})
+    observer.sample()
     refreshTimer.restart()
     scheduleRebuild()
     window.focusSearch(true)
@@ -527,21 +529,32 @@ Item {
     if (!c) return false
     if (c.suggested) {
       // Taking a suggestion saves it as a combo, which Tab then runs.
-      var id = ""
-      store.update(function(s) {
-        var base = [c.apps[0]]
-        for (var i = 1; i < c.apps.length; i++) { var made = State.addToCombo(s, base, c.apps[i], Date.now()); if (made) { id = made; base = s.combos[made].apps } }
-      })
-      observer.noteAccepted(c.apps)
-      combosProvider.rebuild()
+      var id = combosProvider.save(c.apps)
+      observer.noteAccepted(c.apps, "tab")
       var saved = combosProvider.combosWith(row.key).filter(function(x) { return x.id === id })
       if (!saved.length) return false
       c = saved[0]
     }
     var r = host.stamp("combos", c.row)
     r.alias = store.state.aliases[r.key] || ""
-    runIndex(r, 0)
+    // The app picked comes first and gets the focus, whatever the order.
+    combosProvider.launch(r.apps, row.key, r.id)
+    store.update(function(s) { State.recordUse(s, r.key, "", Date.now()) })
+    tube.arm()
+    hide()
     return true
+  }
+
+  // Learned suggestions seen this opening, logged once each.
+  property var offered: ({})
+  onSelectedRowChanged: {
+    if (root.previewOpen) previewTimer.restart()
+    var row = root.selectedRow
+    if (!root.opened || !row || row.provider !== "apps" || root.offered[row.key]) return
+    var c = comboFor(row)
+    if (!c || !c.suggested) return
+    root.offered[row.key] = true
+    observer.log({ ev: "offered", app: row.key, group: c.apps, scores: observer.scores(c.apps) })
   }
 
   function runOrdinal(n) {
@@ -690,7 +703,6 @@ Item {
     if (root.previewOpen) updatePreview()
   }
 
-  onSelectedRowChanged: if (root.previewOpen) previewTimer.restart()
   Timer { id: previewTimer; interval: 70; onTriggered: root.updatePreview() }
 
   // Rows preview `previewText`, else the file at `previewPath` / `path`.

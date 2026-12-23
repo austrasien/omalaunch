@@ -42,22 +42,55 @@ Everything in the list comes from a provider (see `PLUGINS.md`). Built in:
 
 ### 3.1 Learned combos
 
-`services/Observer.qml` reads `hyprctl clients` after each window open, close
-or move and maps each window to an installed app (its StartupWMClass, else
-its desktop id; web apps without their browser prefix; special workspaces
-ignored; windows already open at start-up count as found, not opened). Two
-windows of different apps on one workspace count once as a pair: 1 if the
-second opened within 60 s of the first, else 0.5 once they have shared the
-workspace for 2 minutes. Opens and pairs decay with a 7-day half-life
-(`core/Observe.js`). A pair is suggested when its score is at least 2 (about
-three recent times) and it makes up at least 35 % of the two apps' uses
-(Jaccard), so an app open everywhere suggests nothing; a group of up to four
-apps only if every pair in it qualifies. Launch order follows which app
-usually opened first, the selected app leading. Launching the app alone with
-Enter while the suggestion shows counts as passing it over; five times, or
-"Don't Suggest", stops it. Stored in `observed.json` next to `state.json`
-(written 5 s after a change), so windows coming and going never rebuild the
-list. `omarchy-shell omalaunch observed APPKEY` prints what was learned.
+**Watching.** `services/Observer.qml` reads `hyprctl clients` and `monitors`
+after each window open, close, move or float change, when the launcher
+opens, and every 15 minutes. Each window maps to an installed app (its
+StartupWMClass, else its desktop id; web apps without their browser prefix);
+special workspaces are ignored.
+
+**Counting** (`core/Observe.js`, every count decaying with a 7-day
+half-life). Two windows of different apps on one workspace count once as a
+pair: 1 if the second opened within 60 s of the first, else 0.5 once they
+have shared the workspace for 2 minutes. When the launcher starts with at
+most one window open (a fresh session), the 60 s become 5 minutes: putting
+the day's apps back counts as opening them together. Time on a visible
+workspace adds 0.25 per hour to each app and each pair there, at most 1 a
+day each, so windows that stay open for days still count. Use per workspace
+is kept too: a group's usual workspace is the one with 60 % of it.
+
+**Suggesting.** A pair qualifies at a score of 2 (about three recent times)
+when it is at least 35 % of the two apps' use (Jaccard), so an app open
+everywhere suggests nothing; a group of up to four only if each of its pairs
+qualifies. Order: which app usually opened first. Shown as `⇥ + App ?` on the
+selected app (Tab saves and runs it) and, in the empty-query view, the two
+strongest not yet stored as "Suggested" rows under Suggestions (Enter saves
+and runs; "Don't Suggest"). Combos and suggestions usually used on the
+current workspace come first in Suggestions. Launching the app alone while
+its suggestion shows passes it over; five times, or "Don't Suggest", stops
+it.
+
+**Layouts.** While a stored combo's apps, one window each, are alone on a
+workspace, their geometry is recorded 8 s after the last window event, when
+the launcher opens and every 15 minutes (as fractions of the monitor,
+floating or not; small moves ignored). Under dwindle with `force_split` the
+order windows open in makes the tiling, so the layout gives the launch order
+(tiled windows in reading order, floating ones last). Launching: one app at a
+time, the next once the previous one's window appeared (4 s at most); a
+window opening elsewhere (the user moved on) is sent back, silently, to the
+workspace the combo was launched from; apps already there are not relaunched.
+Then, if the workspace holds exactly the combo's windows, floating state,
+sizes (every tiled window but the last) and floating positions are put back,
+and the app picked gets the focus. "Forget Window Layout" on the combo.
+
+**Values and data.** Every value above can be overridden in
+`~/.config/omalaunch/combos.json` (keys in `Observe.DEFAULTS`: `minPair`,
+`minJaccard`, `sequenceMs`, `burstMs`, `togetherMs`, `perHour`, `dailyCap`,
+`halfLifeDays`, `ignoreLimit`, `maxSize`, `idleSuggestions`…), read live.
+`observed.json` (next to `state.json`, written 5 s after a change) holds what
+was learned; `combos-log.jsonl` one line per suggestion offered, accepted,
+passed over or dismissed (with its scores) and per combo launched (timeouts,
+layout restored), to revise the values. `omarchy-shell omalaunch observed
+APPKEY` prints the learned state.
 
 User plugins live in `~/.config/omalaunch/plugins/<id>/`. Bundled plugins in
 the repo's `plugins/` are installed there by `omalaunch install`:

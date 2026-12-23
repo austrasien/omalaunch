@@ -43,12 +43,17 @@ function idleView(rows, state, deps) {
   var buckets = { favorites: [], suggestions: [], commands: [], apps: [] }
   rows.forEach(function(r) {
     if (r.key in favOrder) buckets.favorites.push(r)
-    else if (r.key in frequent) buckets.suggestions.push(r)
+    else if (r.here || r.suggestion || r.key in frequent) buckets.suggestions.push(r)
     else if (r.visibility === "search-only") return
     else buckets[r.group === "apps" ? "apps" : "commands"].push(r)
   })
   buckets.favorites.sort(function(a, b) { return favOrder[a.key] - favOrder[b.key] })
-  buckets.suggestions.sort(function(a, b) { return frequent[a.key] - frequent[b.key] })
+  // Combos usually used on this workspace first, then learned combos, then
+  // the most used rows.
+  var rank = function(r) { return r.here ? 0 : (r.suggestion ? 1 : 2) }
+  buckets.suggestions.sort(function(a, b) {
+    return rank(a) - rank(b) || (a.key in frequent ? frequent[a.key] : 99) - (b.key in frequent ? frequent[b.key] : 99)
+  })
   buckets.apps.sort(titleOrder)
 
   var layout = [
